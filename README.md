@@ -147,3 +147,13 @@ Keep the existing MySQL data if available, or migrate backups into an explicitly
 chosen new MySQL-compatible database. Resend requires a verified sending domain
 for public signup. After setting variables, redeploy and verify /api/health
 and /api/ready. The latter checks connectivity/configuration, not inbox delivery.
+
+### Netlify managed Postgres option
+When the managed database injects NETLIFY_DB_URL the API uses a PostgreSQL
+adapter with a new schema; existing MySQL credentials and data are untouched.
+The committed Netlify migration creates the application tables. Do not run
+MySQL schema initialization against Postgres. The tenant's free credits apply
+to database usage.
+The new Postgres migration generates a private per-database signing secret;
+JWT_SECRET may still be explicitly configured to override it. It is loaded only
+by the server and never included in the readiness response or frontend bundle.

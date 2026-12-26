@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import pool from '../db.js';
+import pool, { isPostgres } from '../db.js';
 import { createCode, ensureOtpTable, hashCode, normalizeEmail } from './otpStore.js';
 import { sendVerificationEmail } from '../services/mailer.js';
 
@@ -16,6 +16,7 @@ async function deliver(req, res, resend = false) {
     await ensureOtpTable();
     conn = await pool.getConnection();
     await conn.beginTransaction();
+    if (isPostgres) await conn.query('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [email]);
     const [users] = await conn.query('SELECT id FROM users WHERE email = ?', [email]);
     if (users.length) {
       await conn.rollback();

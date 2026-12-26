@@ -22,7 +22,6 @@ export function createApp({initializeDatabase=false}={}) {
   // Readiness is separate from liveness. Do not expose connection details or credentials.
   app.get('/api/ready', async (req,res) => {
     const checks = { database:'unavailable', authentication:'unconfigured', email:'unconfigured' };
-    try { jwtSecret(); checks.authentication = 'configured'; } catch {}
     if (emailConfigured()) checks.email = 'configured';
     if (databaseConfigured()) {
       try {
@@ -31,6 +30,7 @@ export function createApp({initializeDatabase=false}={}) {
         checks.database = 'connected';
       } catch(error) { console.error('[Readiness] Database:',error.code || 'connection failure'); }
     }
+    try { jwtSecret(); checks.authentication = 'configured'; } catch {}
     const ready = checks.database === 'connected' && checks.authentication === 'configured' && checks.email === 'configured';
     return res.status(ready ? 200 : 503).json({status:ready?'ready':'not-ready',checks});
   });

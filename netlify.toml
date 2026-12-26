@@ -10,7 +10,7 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
-  external_node_modules = ["express", "mysql2", "nodemailer"]
+  external_node_modules = ["express", "mysql2", "nodemailer", "pg"]
 
 [[redirects]]
   from = "/api/*"

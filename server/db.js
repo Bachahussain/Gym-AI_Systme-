@@ -1,5 +1,7 @@
 import mysql from 'mysql2/promise';
 import dotenv from 'dotenv';
+import { createPostgresPool } from './postgres.js';
+import { setDatabaseSessionSecret } from './services/session.js';
 
 dotenv.config();
 
@@ -14,9 +16,10 @@ const databaseSSL = localDatabase ? undefined : {
   rejectUnauthorized: true,
   ...(process.env.DB_SSL_CA ? {ca: process.env.DB_SSL_CA.replace(/\\n/g,'\n')} : {})
 };
-export const databaseConfigured = () => Boolean((process.env.DB_HOST || process.env.MYSQLHOST) && (process.env.DB_USER || process.env.MYSQLUSER) && (process.env.DB_NAME || process.env.MYSQLDATABASE) && (process.env.DB_PASSWORD || process.env.DB_PASS || process.env.MYSQLPASSWORD));
+export const isPostgres = Boolean(process.env.NETLIFY_DB_URL);
+export const databaseConfigured = () => isPostgres || Boolean((process.env.DB_HOST || process.env.MYSQLHOST) && (process.env.DB_USER || process.env.MYSQLUSER) && (process.env.DB_NAME || process.env.MYSQLDATABASE) && (process.env.DB_PASSWORD || process.env.DB_PASS || process.env.MYSQLPASSWORD));
 
-const pool = mysql.createPool({
+const pool = isPostgres ? createPostgresPool(process.env.NETLIFY_DB_URL) : mysql.createPool({
   host: dbHost,
   user: dbUser,
   password: dbPassword,
@@ -30,6 +33,14 @@ const pool = mysql.createPool({
 });
 
 export const initDB = async ({strict = false, createDatabase = !serverless} = {}) => {
+  if (isPostgres) {
+    await pool.query('SELECT 1 FROM users LIMIT 1');
+    if (!process.env.JWT_SECRET) {
+      const [rows] = await pool.query('SELECT jwt_secret FROM gym_application_secrets WHERE singleton = 1');
+      setDatabaseSessionSecret(rows[0]?.jwt_secret);
+    }
+    return;
+  }
   let connection;
   if (strict && !databaseConfigured()) throw new Error('Database configuration missing');
   if (dbHost === 'localhost' || dbHost === '127.0.0.1') {

@@ -32,6 +32,6 @@ export async function verifyOtp(req, res) {
   } catch (error) {
     if (conn) await conn.rollback().catch(() => {});
     console.error('[OTP] Verification error:', error.code || error.message);
-    return res.status(error.code === 'ER_DUP_ENTRY' ? 409 : 503).json({ error: error.code === 'ER_DUP_ENTRY' ? 'Account already exists. Please sign in.' : 'Verification is temporarily unavailable.' });
+    return res.status(['ER_DUP_ENTRY','23505'].includes(error.code) ? 409 : 503).json({ error: ['ER_DUP_ENTRY','23505'].includes(error.code) ? 'Account already exists. Please sign in.' : 'Verification is temporarily unavailable.' });
   } finally { if (conn) conn.release(); }
 }

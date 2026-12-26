@@ -1,11 +1,12 @@
 import { createHmac, randomInt } from 'node:crypto';
-import pool from '../db.js';
+import pool, { isPostgres } from '../db.js';
 import { jwtSecret } from '../services/session.js';
 
 export const normalizeEmail = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
 export const createCode = () => String(randomInt(100000, 1000000));
 export const hashCode = (email, otp) => createHmac('sha256', jwtSecret()).update(email + ':' + otp).digest('hex');
 export async function ensureOtpTable() {
+  if (isPostgres) return;
   await pool.query(`CREATE TABLE IF NOT EXISTS pending_registrations (
     email VARCHAR(255) PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
