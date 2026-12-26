@@ -105,3 +105,28 @@ Gym-AI_Systme-/
    configuration exist. It does not send an email or verify inbox delivery.
 6. Test registration with an address you control, verify the email OTP, then
    test login, plan generation, workout illustrations, and the nutrition page.
+
+
+## Render free-tier alternative
+
+The repository includes `render.yaml` for a single free Node.js web service.
+It builds the React site and Express server together and serves both at the
+same HTTPS origin. Import the main branch as a Render Blueprint; use the
+Free instance type only. Render's free web service sleeps when idle, so the
+first request following inactivity may be slow. Do not provision a paid plan.
+
+- Reuse the existing external database if it is reachable. Do not discard
+  existing user data. If a new database is explicitly desired, a MySQL-compatible
+  TiDB Cloud Starter instance is an option within its free quotas. Use the
+  exact host, port (often 4000), database, user, and password from the provider.
+  Set DB_SSL_CA if a provider-specific root CA is required.
+- Free Render web services cannot send SMTP on ports 25, 465, or 587.
+  Configure RESEND_API_KEY and OTP_FROM_EMAIL using a verified sending domain.
+  Resend's test sender cannot deliver general public sign-up emails.
+- Render generates JWT_SECRET when the Blueprint is first created.
+  Reuse the existing secret instead if the intent is to preserve existing sessions.
+- Optionally set GEMINI_API_KEY, GEMINI_MODEL, MISTRAL_API_KEY, and
+  MISTRAL_MODEL using private service environment variables; lack of AI keys
+  does not disable the built-in workout fallback.
+- Verify /api/health and /api/ready, then test real signup and inbox delivery.
+  Never commit passwords, API keys, or real OTP values to GitHub.

@@ -2,7 +2,8 @@ services:
   - type: web
     name: gym-ai-backend
     runtime: node
-    buildCommand: npm ci && npm run build
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
@@ -11,7 +12,7 @@ services:
       - key: DB_HOST
         sync: false
       - key: DB_PORT
-        value: "3306"
+        sync: false
       - key: DB_USER
         sync: false
       - key: DB_PASSWORD
@@ -20,15 +21,7 @@ services:
         sync: false
       - key: JWT_SECRET
         generateValue: true
-      - key: FRONTEND_ORIGINS
-        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: OTP_FROM_EMAIL
-        sync: false
-      - key: GEMINI_API_KEY
-        sync: false
-      - key: GEMINI_MODEL
-        sync: false
-      - key: MISTRAL_API_KEY
         sync: false
