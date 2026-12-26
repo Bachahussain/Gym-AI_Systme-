@@ -29,8 +29,8 @@ export function wrapQuery(client) {
     return [{ affectedRows: result.rowCount ?? result.affectedRows, insertId: result.rows?.[0]?.id }];
   };
 }
-export function createPostgresPool(connectionString) {
-  const driver = new pg.Pool({connectionString, max:2, idleTimeoutMillis:30000, connectionTimeoutMillis:6000});
+export function createPostgresPool(connectionString, managedPool) {
+  const driver = managedPool || new pg.Pool({connectionString, max:2, idleTimeoutMillis:30000, connectionTimeoutMillis:6000});
   return {
     query: wrapQuery(driver),
     async getConnection() {

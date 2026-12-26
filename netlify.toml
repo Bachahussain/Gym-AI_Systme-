@@ -13,12 +13,6 @@
   external_node_modules = ["express", "mysql2", "nodemailer", "pg"]
 
 [[redirects]]
-  from = "/api/*"
-  to = "/.netlify/functions/api/:splat"
-  status = 200
-  force = true
-
-[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

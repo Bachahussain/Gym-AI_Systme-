@@ -1,6 +1,7 @@
 import mysql from 'mysql2/promise';
 import dotenv from 'dotenv';
 import { createPostgresPool } from './postgres.js';
+import { getConnectionString, getDatabase, MissingDatabaseConnectionError } from '@netlify/database';
 import { setDatabaseSessionSecret } from './services/session.js';
 
 dotenv.config();
@@ -16,10 +17,14 @@ const databaseSSL = localDatabase ? undefined : {
   rejectUnauthorized: true,
   ...(process.env.DB_SSL_CA ? {ca: process.env.DB_SSL_CA.replace(/\\n/g,'\n')} : {})
 };
-export const isPostgres = Boolean(process.env.NETLIFY_DB_URL);
+// Netlify's native functions expose managed credentials via Netlify.env.
+let managedConnectionString;
+try { managedConnectionString = getConnectionString(); }
+catch (error) { if (!(error instanceof MissingDatabaseConnectionError)) throw error; }
+export const isPostgres = Boolean(managedConnectionString);
 export const databaseConfigured = () => isPostgres || Boolean((process.env.DB_HOST || process.env.MYSQLHOST) && (process.env.DB_USER || process.env.MYSQLUSER) && (process.env.DB_NAME || process.env.MYSQLDATABASE) && (process.env.DB_PASSWORD || process.env.DB_PASS || process.env.MYSQLPASSWORD));
 
-const pool = isPostgres ? createPostgresPool(process.env.NETLIFY_DB_URL) : mysql.createPool({
+const pool = isPostgres ? createPostgresPool(managedConnectionString, getDatabase({connectionString: managedConnectionString}).pool) : mysql.createPool({
   host: dbHost,
   user: dbUser,
   password: dbPassword,
