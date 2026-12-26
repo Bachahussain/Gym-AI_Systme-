@@ -60,10 +60,8 @@ Gym-AI_Systme-/
   lifetime, 60-second resend cooldown per email, and five verification attempts.
   The code is never returned in the HTTP response. The backend database account
   needs permission to create the pending_registrations table.
-- All frontend requests now use one API client. For a single deployment, leave
-  VITE_API_URL empty; for a separate frontend, set it at **frontend build time**
-  to the actual HTTPS backend origin, with no /api suffix. Set FRONTEND_ORIGINS
-  on the backend to the exact frontend origin. Restart/redeploy both services.
+- The Vercel frontend and serverless API share the same HTTPS origin. No Railway URL
+  or VITE_API_URL is needed for this deployment.
 - Set JWT_SECRET to a new random value (at least 32 characters), the same on all
   instances. Changing it invalidates existing sessions and unverified codes.
 - Email delivery: prefer RESEND_API_KEY and OTP_FROM_EMAIL (verified sender
@@ -83,3 +81,27 @@ Gym-AI_Systme-/
   resend, invalid code, successful confirmation, login, workouts and nutrition
   against a real staging database and configured sending provider.
 - src_backup and server/src are historical copies, not the active application.
+
+## Vercel-only deployment (Hobby / personal project)
+
+1. Deploy the GitHub main branch on Vercel. The frontend uses the same-origin
+   Express function under /api; Railway is not required.
+2. Reuse your existing external MySQL database if available (do not create or
+   replace a database containing user data). Add DB_HOST, DB_PORT, DB_USER,
+   DB_PASSWORD (or DB_PASS), and DB_NAME to Vercel **Production** environment
+   variables. The database must permit TLS connections from Vercel and the DB
+   user must have the required schema permissions. If the provider uses a private
+   CA, set DB_SSL_CA to its PEM certificate. A database hosted only on a
+   local machine or expired Railway service will not work.
+3. Set JWT_SECRET to a random value at least 32 characters long. Keep it
+   identical across deployments to avoid invalidating current sessions.
+4. For OTP, configure GMAIL_USER and GMAIL_APP_PASSWORD using the existing
+   sender account (not the normal account password). Vercel Node functions
+   support SMTP on port 465 or 587. An HTTPS provider is recommended for
+   reliability: use RESEND_API_KEY plus OTP_FROM_EMAIL from a verified domain.
+   Never store mail or database secrets in the repository or VITE_* variables.
+5. Redeploy after changing production variables. /api/health confirms function
+   liveness; /api/ready checks database connectivity and whether JWT and email
+   configuration exist. It does not send an email or verify inbox delivery.
+6. Test registration with an address you control, verify the email OTP, then
+   test login, plan generation, workout illustrations, and the nutrition page.

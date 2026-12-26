@@ -8,6 +8,13 @@ const dbUser = process.env.DB_USER || process.env.MYSQLUSER || 'root';
 const dbPassword = process.env.DB_PASSWORD || process.env.DB_PASS || process.env.MYSQLPASSWORD || '';
 const dbName = process.env.DB_NAME || process.env.MYSQLDATABASE || 'gym';
 const dbPort = parseInt(process.env.DB_PORT || process.env.MYSQLPORT || '3306');
+const serverless = process.env.VERCEL === '1';
+const localDatabase = ['localhost','127.0.0.1','::1'].includes(dbHost);
+const databaseSSL = localDatabase ? undefined : {
+  rejectUnauthorized: true,
+  ...(process.env.DB_SSL_CA ? {ca: process.env.DB_SSL_CA.replace(/\\n/g,'\n')} : {})
+};
+export const databaseConfigured = () => Boolean((process.env.DB_HOST || process.env.MYSQLHOST) && (process.env.DB_USER || process.env.MYSQLUSER) && (process.env.DB_NAME || process.env.MYSQLDATABASE) && (process.env.DB_PASSWORD || process.env.DB_PASS || process.env.MYSQLPASSWORD));
 
 const pool = mysql.createPool({
   host: dbHost,
@@ -15,13 +22,16 @@ const pool = mysql.createPool({
   password: dbPassword,
   database: dbName,
   port: dbPort,
-  ssl: (dbHost && !dbHost.includes('localhost') && !dbHost.includes('127.0.0.1')) ? { rejectUnauthorized: false } : undefined,
+  ssl: databaseSSL,
   waitForConnections: true,
-  connectionLimit: 10,
-  queueLimit: 0
+  connectionLimit: serverless ? 2 : 10,
+  connectTimeout: 6000,
+  queueLimit: serverless ? 10 : 0
 });
 
-export const initDB = async () => {
+export const initDB = async ({strict = false, createDatabase = !serverless} = {}) => {
+  let connection;
+  if (strict && !databaseConfigured()) throw new Error('Database configuration missing');
   if (dbHost === 'localhost' || dbHost === '127.0.0.1') {
     console.warn('⚠️  DATABASE WARNING: "localhost" (127.0.0.1) will not work in the Cloud Run environment.');
     console.warn('To connect your database, you must provide a REMOTE database host IP or use Firebase/Firestore.');
@@ -29,15 +39,15 @@ export const initDB = async () => {
 
   try {
     // 1. Try to ensure the database exists (with connection timeout)
-    try {
+    if (createDatabase) try {
       const initialConnection = await mysql.createConnection({
         host: dbHost,
         user: dbUser,
         password: dbPassword,
         port: dbPort,
-        ssl: (dbHost && !dbHost.includes('localhost') && !dbHost.includes('127.0.0.1')) ? { rejectUnauthorized: false } : undefined
+        ssl: databaseSSL
       });
-      await initialConnection.query(`CREATE DATABASE IF NOT EXISTS \`${dbName}\``);
+      await initialConnection.query(`CREATE DATABASE IF NOT EXISTS ${mysql.escapeId(dbName)}`);
       await initialConnection.end();
       console.log(`Database '${dbName}' verified/created successfully.`);
     } catch (createDbErr) {
@@ -45,7 +55,7 @@ export const initDB = async () => {
     }
 
     // 2. Test pool connectivity
-    const connection = await pool.getConnection();
+    connection = await pool.getConnection();
     console.log('✅ Connected to MySQL database successfully');
 
     // 3. Initialize tables
@@ -224,16 +234,27 @@ export const initDB = async () => {
         console.log('Modified gif_url column to LONGTEXT in exercise_gifs_cache');
       }
     } catch (migrationErr) {
-      console.error('Migration error:', migrationErr.message);
+      if (strict && migrationErr.code !== 'ER_DUP_FIELDNAME') throw migrationErr;
+      console.error('Migration error:', migrationErr.code || migrationErr.message);
     }
 
-    connection.release();
     console.log('🚀 Database and all tables initialized successfully (MySQL)');
   } catch (err) {
     console.error('❌ DATABASE CONNECTION/INITIALIZATION FAILED:', err.message);
+    if (strict) throw err;
     console.warn('Ignoring DB error to allow server startup. Database features will be unavailable.');
-  }
+  } finally { if (connection) connection.release(); }
 };
 
+let initialization;
+export function ensureDatabase() {
+  if (!initialization) {
+    initialization = initDB({strict:true,createDatabase:false}).catch(error => {
+      initialization = undefined;
+      throw error;
+    });
+  }
+  return initialization;
+}
 export default pool;
 

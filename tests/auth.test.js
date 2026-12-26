@@ -35,3 +35,24 @@ test('API mount contracts, validation and auth rejection',async()=>{
     assert.equal((await fetch(origin+'/api/exercise/gif')).status,401);
   } finally{server.close();}
 });
+
+test('Vercel readiness reports missing database configuration without exposing secrets',async()=>{
+  const keys=['DB_HOST','MYSQLHOST','DB_USER','MYSQLUSER','DB_NAME','MYSQLDATABASE','DB_PASSWORD','DB_PASS','MYSQLPASSWORD','RESEND_API_KEY','GMAIL_USER','SMTP_USER'];
+  const old=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+  for(const key of keys)delete process.env[key];
+  const server=createApp({initializeDatabase:true}).listen(0,'127.0.0.1');
+  try {
+    if(!server.listening) await new Promise(resolve=>server.once('listening',resolve));
+    const url='http://127.0.0.1:'+server.address().port;
+    assert.equal((await fetch(url+'/api/health')).status,200);
+    const ready=await fetch(url+'/api/ready');
+    assert.equal(ready.status,503);
+    assert.deepEqual(await ready.json(),{status:'not-ready',checks:{database:'unavailable',authentication:'configured',email:'unconfigured'}});
+    const signup=await fetch(url+'/api/auth/send-otp',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    assert.equal(signup.status,503);
+    assert.equal('fallbackOtp' in await signup.json(),false);
+  } finally {
+    server.close();
+    for(const key of keys){if(old[key]===undefined)delete process.env[key];else process.env[key]=old[key];}
+  }
+});

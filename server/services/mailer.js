@@ -1,6 +1,10 @@
 import 'dotenv/config';
 import nodemailer from 'nodemailer';
 
+export function emailConfigured() {
+  if (process.env.RESEND_API_KEY) return Boolean(process.env.OTP_FROM_EMAIL);
+  return Boolean((process.env.SMTP_USER || process.env.GMAIL_USER) && (process.env.SMTP_PASSWORD || process.env.GMAIL_APP_PASSWORD));
+}
 export async function sendVerificationEmail(email, otp) {
   const subject = 'GymAI — verify your email';
   const text = `Your GymAI verification code is ${otp}. It expires in 10 minutes. If you did not request this, ignore this email.`;
