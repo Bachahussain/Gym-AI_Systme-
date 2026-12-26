@@ -6,7 +6,7 @@ import { Loader2, ArrowRight } from 'lucide-react';
 const OtpForm = () => {
     const navigate = useNavigate();
     const location = useLocation();
-    const { email, name, fallbackOtp } = location.state || {};
+    const { email, name } = location.state || {};
     
     const [otp, setOtp] = useState(['', '', '', '', '', '']);
     const [loading, setLoading] = useState(false);
@@ -102,8 +102,20 @@ const OtpForm = () => {
         .finally(() => setLoading(false));
     };
 
-    const handleResend = () => {
-        navigate('/signup');
+    const [resendWait, setResendWait] = useState(60);
+    useEffect(() => {
+        if (!resendWait) return;
+        const timer = setTimeout(() => setResendWait(v => Math.max(0, v - 1)), 1000);
+        return () => clearTimeout(timer);
+    }, [resendWait]);
+    const handleResend = async () => {
+        setLoading(true); setError(null);
+        try {
+            await apiClient.post('/auth/resend-otp', { email });
+            setTimeLeft(600); setResendWait(60); setOtp(Array(6).fill(''));
+        } catch (err) {
+            setError(err.response?.data?.error || 'Could not resend. Try signing up again.');
+        } finally { setLoading(false); }
     };
 
     const maskEmail = (email) => {
@@ -120,15 +132,8 @@ const OtpForm = () => {
                     Check your email
                 </h1>
                 <p className="text-slate-500 text-sm font-medium">
-                    {fallbackOtp 
-                        ? 'Email delivery failed. Use the code below to verify:' 
-                        : `We sent a 6-digit code to ${maskEmail(email)}`}
+                    We sent a 6-digit code to {maskEmail(email)}. Check spam or promotions if needed.
                 </p>
-                {fallbackOtp && (
-                    <div className="mt-3 px-5 py-3 rounded-2xl bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 text-2xl font-black tracking-widest text-center">
-                        {fallbackOtp}
-                    </div>
-                )}
             </div>
 
             {/* Error */}
@@ -145,6 +150,8 @@ const OtpForm = () => {
                             key={index}
                             type="text"
                             maxLength="1"
+                            inputMode="numeric"
+                            aria-label={`Digit ${index + 1}`}
                             ref={el => inputRefs.current[index] = el}
                             value={data}
                             onChange={(e) => handleChange(e.target, index)}
@@ -172,24 +179,16 @@ const OtpForm = () => {
 
             {/* Resend / Timer */}
             <div className="mt-8 text-center text-sm font-medium">
-                {timeLeft > 0 ? (
-                    <p className="text-slate-500">
-                        Code expires in <span className="text-purple-400">{formatTime(timeLeft)}</span>
-                    </p>
-                ) : (
-                    <div className="space-y-2">
-                        <p className="text-red-400">Code has expired.</p>
-                        <button 
-                            onClick={handleResend}
-                            className="text-purple-400 hover:text-purple-300 font-bold transition-colors"
-                        >
-                            Back to Sign Up
-                        </button>
-                    </div>
-                )}
+                <p className="text-slate-400">{timeLeft > 0 ? 'Code expires in ' + formatTime(timeLeft) : 'Code expired.'}</p>
+                <button type="button" disabled={loading || resendWait > 0} onClick={handleResend}
+                    className="mt-3 text-purple-400 font-bold disabled:opacity-50">
+                    {resendWait ? 'Resend in ' + resendWait + 's' : 'Resend code'}
+                </button>
+                <button type="button" onClick={() => navigate('/signup')} className="block mx-auto mt-3 text-slate-400">Change email / start over</button>
             </div>
         </div>
     );
 };
 
 export default OtpForm;
+

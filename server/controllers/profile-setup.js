@@ -1,19 +1,9 @@
-import jwt from 'jsonwebtoken';
-const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret_key';
 import pool from '../db.js';
 import { addProgressEntryIfChanged } from '../services/progressTrackingService.js';
 
 const profileSetup = async (req, res) => {
     // 0. Get user ID first
-    const token = req.cookies.token;
-    let userEmail;
-    try {
-        const decoded = jwt.verify(token, JWT_SECRET);
-        userEmail = decoded.email;
-    } catch (err) {
-        return res.status(401).json({ error: 'Unauthorized' });
-    }
-
+    const userEmail = req.user.email;
     const [userRows] = await pool.query('SELECT id, name FROM users WHERE email = ?', [userEmail]);
     if (userRows.length === 0) return res.status(400).json({ error: 'User not found' });
     const userId = userRows[0].id;

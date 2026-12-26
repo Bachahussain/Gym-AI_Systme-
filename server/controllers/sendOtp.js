@@ -1,94 +1,59 @@
-// Trigger nodemon restart
 import bcrypt from 'bcryptjs';
-import nodemailer from 'nodemailer';
 import pool from '../db.js';
-import { otpStore } from './otpStore.js';
-import dotenv from 'dotenv';
-dotenv.config();
+import { createCode, ensureOtpTable, hashCode, normalizeEmail } from './otpStore.js';
+import { sendVerificationEmail } from '../services/mailer.js';
 
-export const sendOtp = async (req, res) => {
-    const { name, email, password } = req.body;
-
-    if (!name || !email || !password) {
-        return res.status(400).json({ error: 'Please fill all fields' });
+async function deliver(req, res, resend = false) {
+  const email = normalizeEmail(req.body?.email);
+  const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+  const password = req.body?.password;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 ||
+      (!resend && (!name || name.length > 100 || typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password) > 72))) {
+    return res.status(400).json({ error: 'Enter a valid email, name and password of at least 8 characters (maximum 72 bytes).' });
+  }
+  let conn, otpHash;
+  try {
+    await ensureOtpTable();
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+    const [users] = await conn.query('SELECT id FROM users WHERE email = ?', [email]);
+    if (users.length) {
+      await conn.rollback();
+      return res.status(409).json({ error: 'This email is already registered. Please sign in.' });
     }
-
+    const [pending] = await conn.query('SELECT *, TIMESTAMPDIFF(SECOND, sent_at, UTC_TIMESTAMP()) AS seconds_since_send FROM pending_registrations WHERE email = ? FOR UPDATE', [email]);
+    const previous = pending[0];
+    if (resend && !previous) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Please return to signup and enter your details again.' });
+    }
+    if (previous && previous.seconds_since_send < 60) {
+      await conn.rollback();
+      return res.status(429).json({ error: 'Please wait 60 seconds before requesting another email.' });
+    }
+    const otp = createCode();
+    otpHash = hashCode(email, otp);
+    const passwordHash = resend ? previous.password_hash : await bcrypt.hash(password, 12);
+    await conn.query(`INSERT INTO pending_registrations (email,name,password_hash,otp_hash,expires_at,sent_at,attempts)
+      VALUES (?,?,?,?,DATE_ADD(UTC_TIMESTAMP(), INTERVAL 10 MINUTE),UTC_TIMESTAMP(),0)
+      ON DUPLICATE KEY UPDATE name=VALUES(name),password_hash=VALUES(password_hash),otp_hash=VALUES(otp_hash),
+      expires_at=VALUES(expires_at),sent_at=VALUES(sent_at),attempts=0`,
+      [email, resend ? previous.name : name, passwordHash, otpHash]);
+    await conn.commit();
+    conn.release(); conn = null;
     try {
-        // Check if user already exists
-        const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
-        if (rows.length > 0) {
-            return res.status(400).json({ error: 'Email already exists' });
-        }
-
-        // Generate a 6 digit OTP
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
-
-        // Hash the password
-        const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password, salt);
-
-        // Store in memory (expires in 10 mins)
-        otpStore.set(email, {
-            name,
-            email,
-            hashedPassword,
-            otp,
-            expiresAt: Date.now() + 10 * 60 * 1000, // 10 mins
-        });
-
-        // Set up nodemailer transporter
-        const transporter = nodemailer.createTransport({
-            host: 'smtp.gmail.com',
-            port: 465,
-            secure: true,
-            connectionTimeout: 6000, // 6 seconds
-            greetingTimeout: 6000,
-            socketTimeout: 6000,
-            auth: {
-                user: process.env.GMAIL_USER,
-                pass: process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, ''),
-            },
-            tls: {
-                rejectUnauthorized: false
-            }
-        });
-
-        const mailOptions = {
-            from: process.env.GMAIL_USER,
-            to: email,
-            subject: 'GymAI - Verify your email address',
-            html: `
-            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e0e0e0; border-radius: 10px;">
-                <h2 style="color: #6d28d9; text-align: center;">GymAI</h2>
-                <p>Hi ${name},</p>
-                <p>Thank you for signing up for GymAI. To complete your registration, please use the following One-Time Password (OTP):</p>
-                <div style="background-color: #f3f4f6; padding: 15px; border-radius: 5px; text-align: center; margin: 20px 0;">
-                    <h1 style="color: #333; margin: 0; letter-spacing: 5px;">${otp}</h1>
-                </div>
-                <p>This code will expire in 10 minutes.</p>
-                <p>If you did not request this, please ignore this email.</p>
-                <p>Best,<br>The GymAI Team</p>
-            </div>
-            `,
-        };
-
-        let emailSent = false;
-        try {
-            await transporter.sendMail(mailOptions);
-            emailSent = true;
-        } catch (emailErr) {
-            console.error('Warning: Failed to send OTP email:', emailErr.message);
-            // Email failed but we still allow signup — OTP is stored in memory
-        }
-
-        return res.json({ 
-            success: true, 
-            message: emailSent ? 'OTP sent to your email' : 'OTP generated (email delivery failed, check server logs)',
-            // In production remove the line below. Only for fallback debugging.
-            fallbackOtp: emailSent ? undefined : otp
-        });
-    } catch (err) {
-        console.error('Error in send-otp:', err);
-        return res.status(500).json({ error: 'Failed to process signup. Please try again.', details: err.message });
+      await sendVerificationEmail(email, otp);
+    } catch (error) {
+      console.error('[OTP] Email delivery failed:', error.code || error.message);
+      await pool.query('DELETE FROM pending_registrations WHERE email=? AND otp_hash=?', [email, otpHash]);
+      return res.status(503).json({ error: 'Verification email could not be sent. Please try again shortly or contact support.' });
     }
-};
+    return res.json({ success: true, email, expiresIn: 600, resendAfter: 60 });
+  } catch (error) {
+    if (conn) await conn.rollback().catch(() => {});
+    console.error('[OTP] Registration error:', error.code || error.message);
+    return res.status(503).json({ error: 'Registration is temporarily unavailable. Please try again.' });
+  } finally { if (conn) conn.release(); }
+}
+export const sendOtp = (req, res) => deliver(req, res);
+export const resendOtp = (req, res) => deliver(req, res, true);

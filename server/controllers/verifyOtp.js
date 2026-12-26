@@ -1,57 +1,37 @@
+import { timingSafeEqual } from 'node:crypto';
 import pool from '../db.js';
-import jwt from 'jsonwebtoken';
-import { otpStore } from './otpStore.js';
+import { ensureOtpTable, hashCode, normalizeEmail } from './otpStore.js';
+import { issueSession, jwtSecret } from '../services/session.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret_key';
-
-export const verifyOtp = async (req, res) => {
-    const { email, otp } = req.body;
-
-    if (!email || !otp) {
-        return res.status(400).json({ error: 'Email and OTP are required' });
+export async function verifyOtp(req, res) {
+  const email = normalizeEmail(req.body?.email);
+  const otp = req.body?.otp;
+  if (!email || typeof otp !== 'string' || !/^\d{6}$/.test(otp)) return res.status(400).json({ error: 'Enter your six-digit verification code.' });
+  let conn;
+  try {
+    jwtSecret();
+    await ensureOtpTable();
+    conn = await pool.getConnection();
+    await conn.beginTransaction();
+    const [rows] = await conn.query('SELECT *, expires_at > UTC_TIMESTAMP() AS active FROM pending_registrations WHERE email=? FOR UPDATE', [email]);
+    const record = rows[0];
+    if (!record || !record.active || record.attempts >= 5) {
+      await conn.rollback();
+      return res.status(400).json({ error: 'Code expired or too many attempts. Request a new code.' });
     }
-
-    const storedData = otpStore.get(email);
-
-    if (!storedData) {
-        return res.status(400).json({ error: 'No pending registration found for this email or OTP expired' });
+    if (!timingSafeEqual(Buffer.from(record.otp_hash, 'hex'), Buffer.from(hashCode(email, otp), 'hex'))) {
+      await conn.query('UPDATE pending_registrations SET attempts=attempts+1 WHERE email=?', [email]);
+      await conn.commit();
+      return res.status(400).json({ error: 'Incorrect verification code.' });
     }
-
-    if (Date.now() > storedData.expiresAt) {
-        otpStore.delete(email);
-        return res.status(400).json({ error: 'OTP has expired. Please sign up again.' });
-    }
-
-    if (storedData.otp !== otp) {
-        return res.status(400).json({ error: 'Invalid OTP' });
-    }
-
-    // OTP is valid, insert user
-    let newUserId;
-    try {
-        const [insertResult] = await pool.query(
-            'INSERT INTO users (name, email, password) VALUES (?, ?, ?)',
-            [storedData.name, storedData.email, storedData.hashedPassword]
-        );
-        newUserId = insertResult.insertId;
-    } catch (err) {
-        console.error('Error creating user after OTP verification:', err);
-        return res.status(500).json({ error: 'Database error while creating user' });
-    }
-
-    // Clear OTP from store
-    otpStore.delete(email);
-
-    // Issue JWT
-    const payload = { id: newUserId, email: storedData.email, name: storedData.name };
-    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: '1h' });
-
-    res.cookie('token', token, {
-        secure: true,
-        sameSite: 'none',
-        httpOnly: true,
-        maxAge: 24 * 60 * 60 * 1000,
-    });
-
-    res.json({ success: true, name: storedData.name, token });
-};
+    const [result] = await conn.query('INSERT INTO users (name,email,password) VALUES (?,?,?)', [record.name,email,record.password_hash]);
+    await conn.query('DELETE FROM pending_registrations WHERE email=?', [email]);
+    await conn.commit();
+    const token = issueSession(res, {id: result.insertId, email, name: record.name});
+    return res.json({ success: true, name: record.name, token });
+  } catch (error) {
+    if (conn) await conn.rollback().catch(() => {});
+    console.error('[OTP] Verification error:', error.code || error.message);
+    return res.status(error.code === 'ER_DUP_ENTRY' ? 409 : 503).json({ error: error.code === 'ER_DUP_ENTRY' ? 'Account already exists. Please sign in.' : 'Verification is temporarily unavailable.' });
+  } finally { if (conn) conn.release(); }
+}

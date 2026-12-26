@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Header from './components/home/Header';
-import axios from 'axios';
+import axios from "./api/apiClient.js";
 import {
     ShieldCheck, Zap, Brain, Dumbbell, Utensils, LineChart,
     CheckCircle2, Crown, Star, ArrowLeft, Sparkles, Lock
@@ -264,3 +264,4 @@ const Premium = () => {
 };
 
 export default Premium;
+

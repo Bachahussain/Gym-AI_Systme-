@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import Header from './components/home/Header';
 import StatsGrid from './components/home/StatsGrid';
 import WeeklySplit from './components/home/WeeklySplit';
-import axios from 'axios';
+import axios from "./api/apiClient.js";
 import {
   Flame, CheckCircle2, TrendingUp, Sparkles,
   Weight, Ruler, Activity,
@@ -225,3 +225,4 @@ const Home = () => {
 };
 
 export default Home;
+

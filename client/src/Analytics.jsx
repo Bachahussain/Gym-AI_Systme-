@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import axios from "./api/apiClient.js";
 import { Activity, LineChart, Sparkles, TrendingUp } from 'lucide-react';
 import Header from './components/home/Header';
 
@@ -282,3 +282,4 @@ const Analytics = () => {
 };
 
 export default Analytics;
+

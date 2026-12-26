@@ -3,7 +3,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const AI_SERVICE_URL = process.env.AI_SERVICE_URL || 'http://localhost:8001';
-const INTERNAL_KEY = process.env.X_INTERNAL_KEY || 'your_jwt_secret_key';
+const INTERNAL_KEY = process.env.X_INTERNAL_KEY || '';
 
 export const aiClient = axios.create({
     baseURL: AI_SERVICE_URL,
@@ -57,3 +57,4 @@ export const generateExistingUserPlan = async (fitnessData, past1WeekPlan, past2
         throw new Error('Failed to connect to AI microservice.');
     }
 };
+

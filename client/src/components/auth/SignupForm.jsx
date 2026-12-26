@@ -14,6 +14,7 @@ const SignupForm = () => {
 
     const handle = (e) => {
         e.preventDefault();
+        if (password.length < 8) { setError("Use at least 8 characters."); return; }
         if (password !== confirmPassword) {
             setError("Passwords do not match.");
             return;
@@ -25,7 +26,7 @@ const SignupForm = () => {
             email,
             password,
         }).then((res) => {
-            navigate("/verify-otp", { state: { email, name, fallbackOtp: res.data.fallbackOtp } });
+            navigate("/verify-otp", { state: { email: res.data.email || email, name } });
         }).catch((err) => {
             setError(err.response?.data?.error || "Signup failed. Please try again.");
             console.error(err);
@@ -103,3 +104,4 @@ const SignupForm = () => {
 };
 
 export default SignupForm;
+
