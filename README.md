@@ -130,3 +130,20 @@ first request following inactivity may be slow. Do not provision a paid plan.
   does not disable the built-in workout fallback.
 - Verify /api/health and /api/ready, then test real signup and inbox delivery.
   Never commit passwords, API keys, or real OTP values to GitHub.
+
+
+## Netlify free hosting
+
+Import the main branch on Netlify using the root `netlify.toml`. The Vite
+frontend uses the same origin as the Express API in Netlify Functions.
+Use the Free team (fixed monthly credit limit); no paid add-ons are required.
+Only the frontend is published as static files. The API bundle remains in
+the Netlify Functions runtime.
+
+Set the production environment variables in Netlify's project settings, not
+in source code: DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME, JWT_SECRET,
+RESEND_API_KEY, OTP_FROM_EMAIL, and optionally DB_SSL_CA and AI provider keys.
+Keep the existing MySQL data if available, or migrate backups into an explicitly
+chosen new MySQL-compatible database. Resend requires a verified sending domain
+for public signup. After setting variables, redeploy and verify /api/health
+and /api/ready. The latter checks connectivity/configuration, not inbox delivery.

@@ -8,7 +8,7 @@ const dbUser = process.env.DB_USER || process.env.MYSQLUSER || 'root';
 const dbPassword = process.env.DB_PASSWORD || process.env.DB_PASS || process.env.MYSQLPASSWORD || '';
 const dbName = process.env.DB_NAME || process.env.MYSQLDATABASE || 'gym';
 const dbPort = parseInt(process.env.DB_PORT || process.env.MYSQLPORT || '3306');
-const serverless = process.env.VERCEL === '1';
+const serverless = process.env.VERCEL === '1' || Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME) || process.env.NETLIFY === 'true';
 const localDatabase = ['localhost','127.0.0.1','::1'].includes(dbHost);
 const databaseSSL = localDatabase ? undefined : {
   rejectUnauthorized: true,
