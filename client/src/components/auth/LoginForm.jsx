@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import axios from 'axios';
+import axios from "../../api/apiClient.js";
 import { Mail, Lock, ArrowRight, Loader2 } from 'lucide-react';
 
 const LoginForm = () => {
@@ -20,7 +20,7 @@ const LoginForm = () => {
         }, { withCredentials: true }
         ).then((res) => {
             localStorage.setItem("token", res.data.token);
-            navigate("/home", { state: { name: res.data.name } });
+            navigate(res.data.days ? "/home" : "/profile-setup", { state: { name: res.data.name } });
         }).catch((err) => {
             setError(err.response?.data?.error || "Login failed. Please check your credentials.");
             console.log(err);
@@ -106,3 +106,4 @@ const LoginForm = () => {
 };
 
 export default LoginForm;
+

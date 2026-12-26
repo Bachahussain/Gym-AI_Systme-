@@ -1,5 +1,6 @@
 import pool from '../db.js';
 import { generateAiPlan, calculateFitnessMetrics } from '../services/aiService.js';
+import { validateProfile } from '../services/planTemplates.js';
 import { addProgressEntryIfChanged } from '../services/progressTrackingService.js';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -114,6 +115,7 @@ export const generateCompletePlan = async (req, res) => {
             past_2_weeks_plan: past2WeeksPlan
         };
 
+        try { validateProfile(aiInput); } catch (error) { return res.status(422).json({ message: error.message }); }
         const metrics = calculateFitnessMetrics(aiInput);
         let aiResponse = await generateAiPlan(aiInput, metrics);
 
@@ -145,7 +147,7 @@ export const generateCompletePlan = async (req, res) => {
             const weekStartDate = new Date(
                 today.getFullYear(),
                 today.getMonth(),
-                today.getDate() - today.getDay() + 1
+                today.getDate() - ((today.getDay() + 6) % 7)
             ).toISOString().split('T')[0];
 
             // Determine plan version for this week
@@ -187,18 +189,10 @@ export const generateCompletePlan = async (req, res) => {
                 await addProgressEntryIfChanged(connection, { userId, weight: parsedWeight });
             }
 
+            await connection.query('DELETE FROM workout_logs WHERE user_id = ? AND week_start_date = ?', [userId, weekStartDate]);
+            await connection.query('DELETE FROM workout_exercise_logs WHERE user_id = ? AND week_start_date = ?', [userId, weekStartDate]);
             await connection.commit();
             connection.release();
-
-            // Reset this week's workout progress so the new plan starts clean
-            await pool.query(
-                'DELETE FROM workout_logs WHERE user_id = ? AND week_start_date = ?',
-                [userId, weekStartDate]
-            );
-            await pool.query(
-                'DELETE FROM workout_exercise_logs WHERE user_id = ? AND week_start_date = ?',
-                [userId, weekStartDate]
-            );
 
             return res.status(200).json({
                 message: 'Plan generated successfully',
@@ -210,6 +204,7 @@ export const generateCompletePlan = async (req, res) => {
                     tdee: aiResponse.tdee,
                     recommendedCalories: aiResponse.recommended_calories
                 },
+                source: aiResponse.source,
                 workoutPlan,
                 dietPlan
             });
@@ -223,7 +218,7 @@ export const generateCompletePlan = async (req, res) => {
 
     } catch (error) {
         console.error('[generateCompletePlan] Error:', error);
-        res.status(500).json({ message: error.message || 'Internal server error during plan generation' });
+        res.status(500).json({ message: 'Unable to generate a plan. Please retry.' });
     }
 };
 
@@ -250,8 +245,8 @@ export const getMyPlans = async (req, res) => {
         }
 
         res.status(200).json({
-            workoutPlan: workoutRows[0].plan_json,
-            dietPlan: dietRows[0].plan_json,
+            workoutPlan: typeof workoutRows[0].plan_json === "string" ? JSON.parse(workoutRows[0].plan_json) : workoutRows[0].plan_json,
+            dietPlan: typeof dietRows[0].plan_json === "string" ? JSON.parse(dietRows[0].plan_json) : dietRows[0].plan_json,
             weekStartDate: workoutRows[0].week_start_date,
             version: workoutRows[0].plan_version,
             generatedAt: workoutRows[0].created_at
@@ -262,3 +257,4 @@ export const getMyPlans = async (req, res) => {
         res.status(500).json({ message: 'Internal server error while fetching plans' });
     }
 };
+

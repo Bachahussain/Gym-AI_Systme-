@@ -1,7 +1,7 @@
-import jwt from 'jsonwebtoken';
+import { issueSession } from '../services/session.js';
 import bcrypt from 'bcryptjs';
 import pool from '../db.js';
-const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret_key';
+
 
 const login = async (req, res) => {
      const { email, password } = req.body;
@@ -14,7 +14,7 @@ const login = async (req, res) => {
      }
 
      try {
-          const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
+          const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [String(email).trim().toLowerCase()]);
           if (rows.length === 0) {
                return res.status(400).json({ error: 'Invalid credentials' });
           }
@@ -34,15 +34,7 @@ const login = async (req, res) => {
                goal = rows2[0].goal;
           }
 
-          const payload = { email: user.email, id: user.id, name: user.name };
-          const token = jwt.sign(payload, JWT_SECRET, { expiresIn: "1h" });
-
-          res.cookie('token', token, {
-               secure: true,
-               sameSite: 'none',
-               httpOnly: true,
-               maxAge: 24 * 60 * 60 * 1000
-          });
+          const token = issueSession(res, user);
 
           return res.json({
                success: true,

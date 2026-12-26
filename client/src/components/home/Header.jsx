@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { User, LogOut, ShieldCheck, Settings, ChevronDown, Bell, LayoutDashboard, Dumbbell, Utensils, LineChart } from 'lucide-react';
-import axios from 'axios';
+import axios from "../../api/apiClient.js";
 import ProfileSidebar from './ProfileSidebar';
 
 const Header = ({ name, logout }) => {
@@ -109,3 +109,4 @@ const Header = ({ name, logout }) => {
 };
 
 export default Header;
+

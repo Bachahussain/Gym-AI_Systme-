@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import apiClient from '../../api/apiClient';
-import axios from 'axios';
+import axios from "../../api/apiClient.js";
 import { Sparkles, Activity, Utensils, Calendar, RefreshCcw, Info, CheckCircle2, ChevronRight, ShieldCheck, Clock, Lock } from 'lucide-react';
 
 const AiPlanSection = ({ onPlanGenerated, profile }) => {
@@ -228,7 +228,7 @@ const AiPlanSection = ({ onPlanGenerated, profile }) => {
                         { label: 'BMI & Category', value: `${plans.metrics.bmi} (${plans.metrics.bmiCategory})`, color: 'text-blue-400', bg: 'bg-blue-500/10' },
                         { label: 'BMR', value: `${plans.metrics.bmr} kcal`, color: 'text-purple-400', bg: 'bg-purple-500/10' },
                         { label: 'TDEE', value: `${plans.metrics.tdee} kcal`, color: 'text-indigo-400', bg: 'bg-indigo-500/10' },
-                        { label: 'Target Calories', value: `${plans.metrics.recommendedCalories} kcal`, color: 'text-emerald-400', bg: 'bg-emerald-500/10' },
+
                     ].map((metric, i) => (
                         <div key={i} className="bg-slate-800/40 backdrop-blur-md p-5 rounded-2xl border border-slate-700/50">
                             <span className="text-[10px] uppercase tracking-widest text-slate-500 font-bold block mb-1">{metric.label}</span>
@@ -271,14 +271,6 @@ const AiPlanSection = ({ onPlanGenerated, profile }) => {
                                             )}
                                         </div>
                                     </div>
-                                    <div className="px-6 py-4 bg-slate-900/20 border-t border-slate-700/30 flex justify-between items-center">
-                                        <div className="flex gap-4">
-                                            <span className="text-[10px] font-bold text-slate-500 flex items-center gap-1">
-                                                <Activity className="w-3 h-3" /> {day.estimated_calories_burned} KCAL
-                                            </span>
-                                        </div>
-                                        <ChevronRight className="w-4 h-4 text-slate-600" />
-                                    </div>
                                 </div>
                             ))}
                         </div>
@@ -288,23 +280,20 @@ const AiPlanSection = ({ onPlanGenerated, profile }) => {
                     <div className="space-y-6">
                         <div className="flex items-center gap-3 mb-2">
                             <Utensils className="w-6 h-6 text-emerald-400" />
-                            <h3 className="text-xl font-bold">Nutritional Roadmap</h3>
+                            <h3 className="text-xl font-bold">Meal ideas</h3>
                         </div>
                         <div className="space-y-4">
-                            {plans.dietPlan.slice(0, 7).map((day, idx) => (
+                            {(plans.dietPlan || []).slice(0, 7).map((day, idx) => (
                                 <div key={idx} className="bg-slate-800/30 rounded-2xl border border-slate-700/30 overflow-hidden hover:border-emerald-500/30 transition-colors">
                                     <div className="p-6">
                                         <div className="flex justify-between items-center mb-4">
                                             <h4 className="font-bold text-white">{day.day}</h4>
-                                            <div className="flex items-center gap-2 px-3 py-1 bg-emerald-500/10 rounded-lg border border-emerald-500/20">
-                                                <span className="text-xs font-bold text-emerald-400">{day.total_daily_calories} KCAL</span>
-                                            </div>
                                         </div>
                                         <div className="grid grid-cols-3 gap-2">
                                             {['breakfast', 'lunch', 'dinner'].map((meal) => (
                                                 <div key={meal} className="p-3 bg-slate-900/40 rounded-xl border border-slate-700/30">
                                                     <span className="text-[8px] font-black text-slate-500 uppercase block mb-1">{meal}</span>
-                                                    <span className="text-[10px] font-medium text-slate-300 line-clamp-2 leading-tight">{day[meal]?.name || 'Optimized Meal'}</span>
+                                                    <span className="text-[10px] font-medium text-slate-300 line-clamp-2 leading-tight">{day[meal]?.name || 'Meal idea'}</span>
                                                 </div>
                                             ))}
                                         </div>
@@ -418,3 +407,4 @@ const AiPlanSection = ({ onPlanGenerated, profile }) => {
 };
 
 export default AiPlanSection;
+

@@ -1,7 +1,8 @@
 {
-  "buildCommand": "npm install && npx vite build",
+  "buildCommand": "npm run build:client",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

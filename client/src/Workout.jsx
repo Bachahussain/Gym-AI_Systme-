@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
+import axios from "./api/apiClient.js";
 import { ChevronRight, Dumbbell, Calendar, Layout, Utensils, Sparkles, CheckCircle2, RefreshCcw, Info, Settings, Activity, Weight, Target } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Header from './components/home/Header';
 import apiClient from './api/apiClient';
-import ExerciseGif from './components/ExerciseGif';
+import ExerciseGif, { ExerciseThumbnail } from './components/ExerciseGif';
 
 const GOALS = [
   { key: 'Fat Loss', emoji: '🔥', desc: 'Burn fat & lean out', dbKey: 'weight_loss' },
@@ -166,7 +166,7 @@ function Workout() {
       setPlans({
         workoutPlan: res.data.workoutPlan,
         dietPlan: res.data.dietPlan,
-        metrics: res.data.metrics
+        metrics: res.data.metrics, source: res.data.source
       });
       setSelectedDayIndex(0);
       setCompletedDays([]);
@@ -338,6 +338,7 @@ function Workout() {
           </div>
         ) : plans ? (
           <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+            {plans.source && <p className="text-sm text-slate-300 bg-slate-800/60 p-3 rounded-xl">{plans.source === "built-in" ? "Built-in workout plan: AI is unavailable; illustrated exercises are ready to use." : "AI-assisted workout · verified exercise catalog"}</p>}
 
             {/* Command Deck */}
             <div className="bg-slate-900/45 backdrop-blur-xl border border-white/[0.06] rounded-[2.2rem] p-6 md:p-7 shadow-2xl overflow-hidden">
@@ -357,7 +358,7 @@ function Workout() {
                     <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Week Progress</p>
                     <p className="text-sm font-black text-white">{completedDays.length}/{workoutPlan.length}</p>
                   </div>
-                  {plans.metrics && (
+                  {plans.metrics?.recommendedCalories != null && (
                     <div className="px-4 py-2 rounded-xl bg-indigo-500/8 border border-indigo-500/20">
                       <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Kcal Base</p>
                       <p className="text-sm font-black text-white">{plans.metrics.recommendedCalories}</p>
@@ -527,6 +528,7 @@ function Workout() {
                               {done ? <CheckCircle2 className="w-5 h-5" /> : idx + 1}
                             </div>
 
+                            <ExerciseThumbnail exerciseName={ex.name} />
                             {/* Name + badges */}
                             <div className="flex-1 min-w-0">
                               <h4 className={`font-black text-base tracking-tight transition-colors ${done ? 'text-purple-200 line-through opacity-50' : 'text-white'
@@ -790,7 +792,7 @@ function Workout() {
               <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-purple-500 to-indigo-500"></div>
               
               {/* GIF Section */}
-              <div className="w-full max-h-[35vh] sm:max-h-[50vh] aspect-square shrink-0 rounded-[1.5rem] overflow-hidden bg-white/5 mb-6 shadow-inner border border-white/5 flex items-center justify-center">
+              <div className="w-full shrink-0 rounded-[1.5rem] overflow-hidden bg-white/5 mb-6 shadow-inner border border-white/5">
                 <ExerciseGif exerciseName={ex.name} />
               </div>
 
@@ -852,3 +854,4 @@ function Workout() {
 }
 
 export default Workout;
+

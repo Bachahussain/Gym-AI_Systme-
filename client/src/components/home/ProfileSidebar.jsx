@@ -4,7 +4,7 @@ import {
     ShieldCheck, User, Copy, Check, Dumbbell, LineChart,
     Zap, Award
 } from 'lucide-react';
-import axios from 'axios';
+import axios from "../../api/apiClient.js";
 import { useNavigate } from 'react-router-dom';
 
 /* Generate a stable "referral" code from the user id or name */
@@ -204,3 +204,4 @@ const ProfileSidebar = ({ isOpen, onClose, name, logout }) => {
 };
 
 export default ProfileSidebar;
+

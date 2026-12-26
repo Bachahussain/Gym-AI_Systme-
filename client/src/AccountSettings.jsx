@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import axios from 'axios';
+import axios from "./api/apiClient.js";
 import { useNavigate } from 'react-router-dom';
 import { Save, Shield, User, Mail, KeyRound, ArrowLeft } from 'lucide-react';
 import Header from './components/home/Header';
@@ -199,3 +199,4 @@ const AccountSettings = () => {
 };
 
 export default AccountSettings;
+
