@@ -3,8 +3,7 @@ import { addProgressEntryIfChanged } from '../services/progressTrackingService.j
 
 const profileSetup = async (req, res) => {
     // 0. Get user ID first
-    const userEmail = req.user.email;
-    const [userRows] = await pool.query('SELECT id, name FROM users WHERE email = ?', [userEmail]);
+    const [userRows] = await pool.query('SELECT id, name FROM users WHERE id = ?', [req.user.id]);
     if (userRows.length === 0) return res.status(400).json({ error: 'User not found' });
     const userId = userRows[0].id;
     const userName = userRows[0].name;
@@ -29,7 +28,9 @@ const profileSetup = async (req, res) => {
         return res.status(400).json({ error: 'Age, Weight, and Height are required for initial setup' });
     }
 
-    const day = parseInt(days) || 3;
+    const day = Number(days);
+    if(!Number.isInteger(day)||day<1||day>6||![age,weight,height].every(v=>Number.isFinite(Number(v))&&Number(v)>0))
+        return res.status(400).json({error:'Choose 1–6 training days and valid positive measurements.'});
 
     // 2. Calculate Metrics
     const height_m = height / 100;

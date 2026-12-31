@@ -210,7 +210,7 @@ const ProfileSetup = () => {
               </Field>
               <Field label="Workout Days" icon={Calendar}>
                 <SelectInput name="days" value={formData.days} onChange={handleChange}>
-                  {[1, 2, 3, 4, 5, 6, 7].map(d => <option key={d} value={d}>{d} days/week</option>)}
+                  {[1, 2, 3, 4, 5, 6].map(d => <option key={d} value={d}>{d} days/week</option>)}
                 </SelectInput>
               </Field>
             </div>
@@ -361,7 +361,7 @@ const ProfileSetup = () => {
                 <div className="grid grid-cols-2 gap-4">
                   <Field label="Days per Week" icon={Calendar}>
                     <SelectInput name="days" value={formData.days} onChange={handleChange}>
-                      {[1, 2, 3, 4, 5, 6, 7].map(d => <option key={d} value={d}>{d} day{d > 1 ? 's' : ''}/week</option>)}
+                      {[1, 2, 3, 4, 5, 6].map(d => <option key={d} value={d}>{d} day{d > 1 ? 's' : ''}/week</option>)}
                     </SelectInput>
                   </Field>
                   <Field label="Preferred Split" icon={Dumbbell}>

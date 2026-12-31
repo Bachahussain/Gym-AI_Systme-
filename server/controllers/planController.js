@@ -172,11 +172,12 @@ export const generateCompletePlan = async (req, res) => {
             // Sync calculated metrics back to user profile
             await connection.query(
                 `UPDATE user_profiles
-                 SET weight = ?, workout_days = ?, bmi = ?, bmi_category = ?, bmr = ?, tdee = ?
+                 SET weight = ?, workout_days = ?, goal = ?, bmi = ?, bmi_category = ?, bmr = ?, tdee = ?
                  WHERE user_id = ?`,
                 [
                     profile.weight,
                     profile.workout_days,
+                    profile.goal,
                     aiResponse.bmi,
                     aiResponse.bmi_category,
                     aiResponse.bmr,

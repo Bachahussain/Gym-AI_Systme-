@@ -1,14 +1,6 @@
 import React from 'react';
-import AboutSection from './components/about/AboutSection';
-
-function About() {
-  return (
-    <section className="min-h-screen flex items-center justify-center bg-gradient-to-b from-purple-950 to-purple-800 text-white">
-      <div className="container">
-        <AboutSection />
-      </div>
-    </section>
-  );
+import {Link} from 'react-router-dom';
+import {Dumbbell,Utensils,LineChart,MessageSquare,ArrowLeft} from 'lucide-react';
+export default function About(){
+return <main className="min-h-screen bg-[#0f172a] text-white p-6 md:p-12"><div className="max-w-4xl mx-auto"><Link to="/home" className="flex items-center gap-2 text-slate-400"><ArrowLeft size={18}/> Dashboard</Link><p className="text-purple-300 mt-12 font-bold">GYM AI</p><h1 className="text-4xl sm:text-5xl font-black mt-3">Train with clarity.</h1><p className="text-lg leading-relaxed text-slate-300 mt-5">Gym AI combines structured workout plans, animated form guides, meal inspiration and personal progress tracking. A built-in plan remains available when an AI provider is unavailable.</p><div className="grid sm:grid-cols-2 gap-4 mt-8">{[[Dumbbell,'Exercise studio','Watch 12 animated movement references.','/exercise-library'],[Utensils,'Nutrition','Discover meal ideas and shopping checklists.','/nutrition'],[LineChart,'Progress','Review your recorded training and measurements.','/analytics'],[MessageSquare,'Feedback','Submit a suggestion or report an issue.','/contact']].map(([Icon,title,body,to])=><Link key={to} to={to} className="bg-slate-900 border border-white/10 hover:border-purple-400/40 rounded-2xl p-5"><Icon className="text-purple-300"/><h2 className="text-xl font-bold mt-3">{title}</h2><p className="text-sm text-slate-400 mt-2">{body}</p></Link>)}</div><p className="mt-8 text-sm text-slate-400">Gym AI is a fitness planning and educational tool, not a medical service or a substitute for a qualified trainer.</p></div></main>;
 }
-
-export default About;

@@ -116,7 +116,7 @@ const AccountSettings = () => {
         <div className="bg-slate-900/50 backdrop-blur-xl border border-white/[0.06] rounded-[2.5rem] p-8 md:p-10 shadow-2xl">
           <div className="mb-8">
             <h1 className="text-3xl font-black text-white tracking-tight">Account Settings</h1>
-            <p className="text-slate-500 text-sm font-medium mt-2">Update your name, email, and password. Body stats are managed in profile setup only.</p>
+            <p className="text-slate-500 text-sm font-medium mt-2">Update your name and password. Your verified email is read-only. Body stats are managed in profile setup only.</p>
           </div>
 
           {(error || message) && (
@@ -146,6 +146,7 @@ const AccountSettings = () => {
                 </span>
                 <input
                   type="email"
+                  readOnly
                   value={form.email}
                   onChange={(e) => setValue('email', e.target.value)}
                   className="w-full bg-slate-800/50 border border-white/[0.08] text-white rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:border-purple-500/60 transition-all"

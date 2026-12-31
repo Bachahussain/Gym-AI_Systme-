@@ -1,26 +1,16 @@
-import React from 'react';
-import ContactForm from './components/contact/ContactForm';
-import ContactInfo from './components/contact/ContactInfo';
-
-function Contact() {
-  return (
-    <section className="min-h-screen flex items-center justify-center bg-gradient-to-b from-purple-950 to-purple-800 text-white">
-      <div className="container">
-        <div className="bg-purple-900 bg-opacity-60 backdrop-blur-lg border border-purple-700 shadow-lg rounded-xl w-full max-w-lg mx-auto p-8">
-          {/* Header */}
-          <div className="text-center mb-6">
-            <h1 className="text-2xl font-bold">📬 Contact Us</h1>
-            <p className="text-sm text-gray-300 mt-1">
-              Have questions or feedback? We'd love to hear from you!
-            </p>
-          </div>
-
-          <ContactForm />
-          <ContactInfo />
-        </div>
-      </div>
-    </section>
-  );
+import React,{useEffect,useState} from 'react';
+import {Link,useNavigate} from 'react-router-dom';
+import {MessageSquare,Send,CheckCircle2,Clock,ArrowLeft} from 'lucide-react';
+import api from './api/apiClient';
+import Header from './components/home/Header';
+export default function Contact(){
+ const navigate=useNavigate();
+ const [name,setName]=useState('Athlete'),[category,setCategory]=useState('suggestion'),[message,setMessage]=useState(''),[history,setHistory]=useState([]),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[success,setSuccess]=useState('');
+ const load=async()=>{try{const {data}=await api.get('/user/feedback');setHistory(data);}catch{setError('Could not load feedback history.');}finally{setLoading(false);}};
+ useEffect(()=>{api.get('/user/me').then(r=>setName(r.data.name)).catch(()=>{});load();},[]);
+ const submit=async e=>{e.preventDefault();setBusy(true);setError('');setSuccess('');try{await api.post('/user/feedback',{category,message});setMessage('');setSuccess('Your feedback has been saved.');await load();}catch(err){setError(err.response?.data?.message||'Could not save your feedback.');}finally{setBusy(false);}};
+ const logout=async()=>{try{await api.post('/auth/logout');}finally{localStorage.removeItem('token');navigate('/');}};
+ return <div className="min-h-screen bg-[#0f172a] text-white"><Header name={name} logout={logout}/><main className="max-w-5xl mx-auto px-4 pb-20"><Link to="/home" className="flex items-center gap-2 text-slate-400 text-sm"><ArrowLeft size={16}/> Dashboard</Link>
+ <div className="mt-6 mb-8"><MessageSquare className="text-purple-400"/><h1 className="text-4xl font-black mt-3">Feedback & support</h1><p className="mt-2 text-slate-300">Report a problem or suggest an improvement. Your feedback is saved to your account for review; it does not send an email or guarantee a response.</p></div>
+ <div className="grid md:grid-cols-2 gap-5 items-start"><form onSubmit={submit} className="bg-slate-900 border border-white/10 p-6 rounded-3xl space-y-5"><label className="block text-sm font-bold">Topic<select value={category} onChange={e=>setCategory(e.target.value)} className="block mt-2 w-full bg-slate-800 p-3 rounded-xl border border-white/10"><option value="suggestion">Feature suggestion</option><option value="bug">Report a bug</option><option value="other">Other</option></select></label><label className="block text-sm font-bold">Message<textarea required minLength={10} maxLength={2000} rows={6} value={message} onChange={e=>setMessage(e.target.value)} placeholder="Tell us what happened or what could be improved…" className="block mt-2 w-full bg-slate-800 p-3 rounded-xl border border-white/10 resize-y"/></label><p className="text-xs text-slate-400">Do not include passwords, verification codes, or sensitive health information.</p>{error&&<p role="alert" className="text-red-300 text-sm">{error}</p>}{success&&<p role="status" className="flex gap-2 items-center text-emerald-300 text-sm"><CheckCircle2 size={18}/>{success}</p>}<button disabled={busy} type="submit" className="flex items-center justify-center gap-2 w-full bg-purple-600 disabled:opacity-50 py-3 rounded-xl font-bold"><Send size={18}/>{busy?'Saving…':'Save feedback'}</button></form><section className="bg-slate-900 border border-white/10 p-6 rounded-3xl"><h2 className="font-bold text-xl flex items-center gap-2"><Clock size={20} className="text-purple-300"/> Feedback history</h2>{loading?<p className="mt-4 text-slate-400">Loading…</p>:history.length?history.map(item=><article key={item.id} className="mt-4 rounded-xl bg-white/5 p-4"><p className="text-xs font-bold uppercase text-purple-300">{item.category}</p><p className="text-sm mt-2 break-words whitespace-pre-wrap">{item.message}</p><p className="text-xs text-slate-400 mt-2">{new Date(item.created_at).toLocaleDateString()}</p></article>):<p className="mt-4 text-slate-400 text-sm">No feedback submitted yet.</p>}</section></div></main></div>;
 }
-
-export default Contact;

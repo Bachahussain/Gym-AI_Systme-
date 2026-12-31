@@ -7,6 +7,7 @@ import About from "./About";
 import Contact from "./Contact";
 import PrivateRoute from "./PrivateRoute";
 import Workout from "./Workout";
+import ExerciseLibrary from "./ExerciseLibrary";
 import Nutrition from "./Nutrition";
 import Analytics from "./Analytics";
 import ProfileSetup from "./ProfileSetup";
@@ -19,6 +20,8 @@ function AppRoutes() {
       <Route path="/" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
       <Route path="/verify-otp" element={<VerifyOtp />} />
+      <Route path="/exercise-library" element={<ExerciseLibrary />} />
+      <Route path="*" element={<Login />} />
 
       {/* Private routes */}
 

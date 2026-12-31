@@ -192,6 +192,14 @@ export const initDB = async ({strict = false, createDatabase = !serverless} = {}
       )
     `);
 
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS app_feedback (
+        id INT AUTO_INCREMENT PRIMARY KEY, user_id INT NOT NULL,
+        category VARCHAR(30) NOT NULL, message TEXT NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
     console.log('Database and all tables verified successfully');
 
     // Schema migrations for existing tables

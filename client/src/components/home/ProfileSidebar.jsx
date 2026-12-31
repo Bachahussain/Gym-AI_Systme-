@@ -2,7 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import {
     Settings, LogOut, ChevronRight, Crown, Sparkles,
     ShieldCheck, User, Copy, Check, Dumbbell, LineChart,
-    Zap, Award
+    Zap, Award, Utensils, MessageSquare, Info, LayoutDashboard
 } from 'lucide-react';
 import axios from "../../api/apiClient.js";
 import { useNavigate } from 'react-router-dom';
@@ -70,10 +70,14 @@ const ProfileSidebar = ({ isOpen, onClose, name, logout }) => {
 
     /* Nav items */
     const navItems = [
+        { icon: LayoutDashboard, label: 'Dashboard', action: () => goTo('/home') },
         { icon: User, label: 'Account Settings', action: () => goTo('/account-settings') },
         { icon: Crown, label: 'Subscription', action: () => goTo('/premium') },
         { icon: Dumbbell, label: 'My Workouts', action: () => goTo('/workout') },
         { icon: LineChart, label: 'Analytics', action: () => goTo('/analytics') },
+        { icon: Utensils, label: 'Nutrition', action: () => goTo('/nutrition') },
+        { icon: MessageSquare, label: 'Feedback & support', action: () => goTo('/contact') },
+        { icon: Info, label: 'About Gym AI', action: () => goTo('/about') },
     ];
 
     if (!isOpen) return null;
@@ -86,7 +90,7 @@ const ProfileSidebar = ({ isOpen, onClose, name, logout }) => {
             {/* Dropdown card — positioned below the header avatar */}
             <div
                 ref={ref}
-                className="fixed top-[88px] right-6 z-[70] w-[320px] bg-[#141424] border border-white/10 rounded-[1.75rem] shadow-2xl shadow-black/60 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
+                className="fixed top-[88px] right-6 z-[70] w-[min(340px,calc(100vw-32px))] max-h-[calc(100dvh-112px)] overflow-y-auto bg-[#141424] border border-white/10 rounded-[1.75rem] shadow-2xl shadow-black/60 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200"
                 style={{ backdropFilter: 'blur(24px)' }}
             >
                 {/* ── Profile header ── */}

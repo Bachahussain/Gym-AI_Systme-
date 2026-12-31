@@ -3,6 +3,7 @@ import apiClient from '../api/apiClient';
 import { Loader2, Image as ImageIcon } from 'lucide-react';
 import { findExercise } from '../../../shared/exerciseCatalog.js';
 import atlas from '../assets/images/exercise-atlas.webp';
+import MotionPlayer from './exercise/MotionPlayer';
 
 export function ExerciseThumbnail({exerciseName}) {
   const match=findExercise(exerciseName);
@@ -23,9 +24,9 @@ export default function ExerciseGif({ exerciseName }) {
       .catch(()=>{}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return ()=>controller.abort();
   },[exerciseName,match]);
-  if(match)return <div className="w-full overflow-hidden rounded-2xl bg-slate-900">
-    <div role="img" aria-label={match.name+' illustrative start and finish positions'} className="w-full aspect-square" style={{backgroundImage:`url(${atlas})`,backgroundSize:'400% 300%',backgroundPosition:`${match.index%4*100/3}% ${Math.floor(match.index/4)*50}%`}}/>
-    <div className="p-3 text-left"><p className="text-xs font-bold text-purple-300">{match.group} · {match.equipment}</p><p className="text-xs text-slate-300 mt-1">{match.cue}</p><p className="text-[10px] text-slate-500 mt-2">AI-generated reference image · confirm technique with a trainer</p></div>
+  if(match)return <div className="w-full">
+    <MotionPlayer exercise={match}/>
+    <div className="p-3 text-left"><p className="text-xs font-bold text-purple-300">{match.group} · {match.equipment}</p><p className="text-sm text-slate-300 mt-1">{match.cue}</p></div>
   </div>;
   if(loading)return <div className="py-16 flex justify-center"><Loader2 className="animate-spin text-purple-400"/></div>;
   if(gifUrl)return <img src={gifUrl} alt={exerciseName} onError={()=>setGifUrl(null)} className="w-full max-h-80 object-contain bg-white rounded-xl"/>;

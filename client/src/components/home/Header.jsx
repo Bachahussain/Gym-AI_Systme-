@@ -33,8 +33,8 @@ const Header = ({ name, logout }) => {
 
     return (
         <>
-            <div className="fixed top-0 left-0 w-full z-50 px-6 py-5 pointer-events-none">
-                <header className="container mx-auto max-w-7xl flex justify-between items-center bg-slate-950/40 backdrop-blur-3xl border border-white/[0.08] rounded-[2.5rem] px-8 py-4 pointer-events-auto shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5),0_0_40px_rgba(79,70,229,0.1)] relative overflow-hidden group/header">
+            <div className="fixed top-0 left-0 w-full z-50 px-3 sm:px-6 py-5 pointer-events-none">
+                <header className="container mx-auto max-w-7xl flex justify-between items-center bg-slate-950/40 backdrop-blur-3xl border border-white/[0.08] rounded-[2.5rem] px-3 sm:px-8 py-4 pointer-events-auto shadow-[0_25px_50px_-12px_rgba(0,0,0,0.5),0_0_40px_rgba(79,70,229,0.1)] relative overflow-hidden group/header">
                     {/* Subtle Internal Glow */}
                     <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/5 via-transparent to-purple-500/5 opacity-0 group-hover/header:opacity-100 transition-opacity duration-1000 pointer-events-none"></div>
 
@@ -46,7 +46,7 @@ const Header = ({ name, logout }) => {
                                 G
                             </div>
                         </div>
-                        <span className="text-3xl font-black tracking-tighter text-white italic drop-shadow-lg">
+                        <span className="text-xl sm:text-3xl font-black tracking-tighter text-white italic drop-shadow-lg">
                             GYM<span className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-500">AI</span>
                         </span>
                     </Link>
@@ -69,7 +69,7 @@ const Header = ({ name, logout }) => {
                         {profile?.is_pro && (
                             <>
                                 <div className="w-[1px] h-4 bg-white/10 mx-1"></div>
-                                <button className="px-5 py-2.5 rounded-2xl text-yellow-500 font-black hover:bg-yellow-500/10 transition-all flex items-center gap-2 text-xs uppercase tracking-widest group/pro">
+                                <button onClick={()=>navigate('/premium')} className="px-5 py-2.5 rounded-2xl text-yellow-500 font-black hover:bg-yellow-500/10 transition-all flex items-center gap-2 text-xs uppercase tracking-widest group/pro">
                                     <ShieldCheck className="w-4 h-4 fill-current group-hover:scale-110 transition-transform" />
                                     PRO
                                 </button>

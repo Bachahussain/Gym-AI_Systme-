@@ -171,36 +171,8 @@ export const addProgressEntry = async (req, res) => {
 };
 
 export const completeWorkoutDay = async (req, res) => {
-    try {
-        const userId = req.user.id;
-        const { dayIndex } = req.body;
-
-        if (dayIndex === undefined) {
-            return res.status(400).json({ message: 'dayIndex is required' });
-        }
-
-        const weekStartDate = getWeekStartDate().toISOString().split('T')[0];
-
-        const [existingDayRows] = await pool.query(
-            `SELECT id
-             FROM workout_logs
-             WHERE user_id = ? AND week_start_date = ? AND day_index = ?
-             LIMIT 1`,
-            [userId, weekStartDate, dayIndex]
-        );
-
-        if (existingDayRows.length === 0) {
-            await pool.query(
-                'INSERT INTO workout_logs (user_id, day_index, week_start_date) VALUES (?, ?, ?)',
-                [userId, dayIndex, weekStartDate]
-            );
-        }
-
-        res.status(200).json({ message: 'Workout day completed successfully' });
-    } catch (error) {
-        console.error('Error logging workout completion:', error);
-        res.status(500).json({ message: 'Internal server error while logging completion' });
-    }
+    // A day's completion is derived from its actual exercise log, not a client claim.
+    return res.status(400).json({message:'Mark each exercise complete to finish your training day.'});
 };
 
 export const getWorkoutProgress = async (req, res) => {
@@ -246,73 +218,44 @@ export const getWorkoutProgress = async (req, res) => {
     }
 };
 
+export function exerciseCountForPlan(plan, day, exercise) {
+    if (!Number.isInteger(day)||day<0||!Number.isInteger(exercise)||exercise<0||!Array.isArray(plan))return 0;
+    const list=plan[day]?.exercises;
+    return Array.isArray(list)&&exercise<list.length?list.length:0;
+}
 export const completeWorkoutExercise = async (req, res) => {
+    let connection;
     try {
-        const userId = req.user.id;
-        const { dayIndex, exerciseIndex, totalExercises } = req.body;
-
-        if (dayIndex === undefined || exerciseIndex === undefined || totalExercises === undefined) {
-            return res.status(400).json({ message: 'dayIndex, exerciseIndex and totalExercises are required' });
+        const userId=req.user.id;
+        const {dayIndex:day,exerciseIndex:exercise}=req.body;
+        if(!Number.isInteger(day)||!Number.isInteger(exercise)||day<0||exercise<0)return res.status(400).json({message:'Invalid exercise index.'});
+        const weekStartDate=getWeekStartDate().toISOString().split('T')[0];
+        connection=await pool.getConnection();
+        await connection.beginTransaction();
+        await connection.query('SELECT id FROM users WHERE id=? FOR UPDATE',[userId]);
+        const [rows]=await connection.query('SELECT plan_json FROM workout_plans WHERE user_id=? ORDER BY created_at DESC,plan_version DESC LIMIT 1',[userId]);
+        const plan=typeof rows[0]?.plan_json==='string'?JSON.parse(rows[0].plan_json):rows[0]?.plan_json;
+        const total=exerciseCountForPlan(plan,day,exercise);
+        if(!total){await connection.rollback();return res.status(400).json({message:'Exercise is not in your current plan.'});}
+        if(day>0){
+          const [previous]=await connection.query('SELECT id FROM workout_logs WHERE user_id=? AND week_start_date=? AND day_index=? LIMIT 1',[userId,weekStartDate,day-1]);
+          if(!previous.length){await connection.rollback();return res.status(409).json({message:'Complete the previous training session first.'});}
         }
-
-        const day = Number(dayIndex);
-        const exercise = Number(exerciseIndex);
-        const total = Number(totalExercises);
-
-        if (!Number.isInteger(day) || !Number.isInteger(exercise) || !Number.isInteger(total) || total <= 0) {
-            return res.status(400).json({ message: 'Invalid exercise completion payload' });
+        await connection.query('INSERT IGNORE INTO workout_exercise_logs (user_id,week_start_date,day_index,exercise_index) VALUES (?,?,?,?)',[userId,weekStartDate,day,exercise]);
+        const [counts]=await connection.query('SELECT COUNT(*) AS completedCount FROM workout_exercise_logs WHERE user_id=? AND week_start_date=? AND day_index=? AND exercise_index>=0 AND exercise_index<?',[userId,weekStartDate,day,total]);
+        const completedCount=Number(counts[0].completedCount);
+        const isDayCompleted=completedCount>=total;
+        if(isDayCompleted){
+          const [existing]=await connection.query('SELECT id FROM workout_logs WHERE user_id=? AND week_start_date=? AND day_index=? LIMIT 1',[userId,weekStartDate,day]);
+          if(!existing.length)await connection.query('INSERT INTO workout_logs (user_id,day_index,week_start_date) VALUES (?,?,?)',[userId,day,weekStartDate]);
         }
-
-        const weekStartDate = getWeekStartDate().toISOString().split('T')[0];
-        const today = new Date().toISOString().split('T')[0];
-        const currentDayIdx = getCurrentDayIndex();
-
-        await pool.query(
-            `INSERT IGNORE INTO workout_exercise_logs (user_id, week_start_date, day_index, exercise_index)
-             VALUES (?, ?, ?, ?)`,
-            [userId, weekStartDate, day, exercise]
-        );
-
-        const [countRows] = await pool.query(
-            `SELECT COUNT(*) AS completedCount
-             FROM workout_exercise_logs
-             WHERE user_id = ? AND week_start_date = ? AND day_index = ?`,
-            [userId, weekStartDate, day]
-        );
-
-        const completedCount = countRows[0].completedCount;
-        const isDayCompleted = completedCount >= total;
-
-        if (isDayCompleted) {
-            const [existingDayRows] = await pool.query(
-                `SELECT id
-                 FROM workout_logs
-                 WHERE user_id = ? AND week_start_date = ? AND day_index = ?
-                 LIMIT 1`,
-                [userId, weekStartDate, day]
-            );
-
-            if (existingDayRows.length === 0) {
-                await pool.query(
-                    'INSERT INTO workout_logs (user_id, day_index, week_start_date) VALUES (?, ?, ?)',
-                    [userId, day, weekStartDate]
-                );
-            }
-        }
-
-        res.status(200).json({
-            message: 'Exercise marked as completed',
-            dayIndex: day,
-            exerciseIndex: exercise,
-            completedCount,
-            totalExercises: total,
-            isDayCompleted,
-            currentDayIndex: currentDayIdx,
-        });
-    } catch (error) {
-        console.error('Error completing workout exercise:', error);
-        res.status(500).json({ message: 'Internal server error while completing exercise' });
-    }
+        await connection.commit();
+        return res.json({message:'Exercise marked as completed',dayIndex:day,exerciseIndex:exercise,completedCount,totalExercises:total,isDayCompleted,currentDayIndex:getCurrentDayIndex()});
+    }catch(error){
+        if(connection)await connection.rollback().catch(()=>{});
+        console.error('[Workout completion]',error.code||'unavailable');
+        return res.status(500).json({message:'Could not save exercise progress.'});
+    }finally{if(connection)connection.release();}
 };
 
 export const upgradeToPro = async (req, res) => {
@@ -380,14 +323,12 @@ export const updateAccountSettings = async (req, res) => {
         const currentUser = userRows[0];
 
         if (nextEmail && nextEmail !== currentUser.email) {
-            const [emailRows] = await connection.query(
-                'SELECT id FROM users WHERE email = ? AND id <> ? LIMIT 1',
-                [nextEmail, userId]
-            );
-            if (emailRows.length > 0) {
-                await connection.rollback();
-                return res.status(400).json({ message: 'Email already exists' });
-            }
+            await connection.rollback();
+            return res.status(400).json({message:'Email changes require a verified address. This feature is not yet available.'});
+        }
+        if(nextName.length>100 || (wantsPasswordUpdate && (typeof newPassword!=='string'||newPassword.length<8||Buffer.byteLength(newPassword)>72))){
+            await connection.rollback();
+            return res.status(400).json({message:'Use a name up to 100 characters and a password of at least 8 characters (maximum 72 bytes).'});
         }
 
         let hashedNewPassword = null;
@@ -450,3 +391,4 @@ export const updateAccountSettings = async (req, res) => {
         connection.release();
     }
 };
+

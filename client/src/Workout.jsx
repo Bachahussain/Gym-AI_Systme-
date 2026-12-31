@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import axios from "./api/apiClient.js";
-import { ChevronRight, Dumbbell, Calendar, Layout, Utensils, Sparkles, CheckCircle2, RefreshCcw, Info, Settings, Activity, Weight, Target } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { ChevronRight, Dumbbell, Calendar, Layout, Utensils, Sparkles, CheckCircle2, RefreshCcw, Info, Settings, Activity, Weight, Target, PlayCircle, X } from 'lucide-react';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import Header from './components/home/Header';
 import apiClient from './api/apiClient';
 import ExerciseGif, { ExerciseThumbnail } from './components/ExerciseGif';
@@ -32,6 +32,13 @@ function Workout() {
   const [eligibilityInfo, setEligibilityInfo] = useState(null);
   const [selectedExerciseModal, setSelectedExerciseModal] = useState(null);
 
+  useEffect(() => {
+    if(!selectedExerciseModal)return;
+    const close=e=>{if(e.key==='Escape')setSelectedExerciseModal(null);};
+    window.addEventListener('keydown',close);
+    return()=>window.removeEventListener('keydown',close);
+  },[selectedExerciseModal]);
+
   const getCurrentDayIndexClient = () => (new Date().getDay() + 6) % 7;
 
   const isDayUnlocked = (dayIndex) => {
@@ -42,10 +49,10 @@ function Workout() {
 
   const handleExerciseComplete = async (dayIdx, exIdx, totalExercises) => {
     const exerciseKey = `${dayIdx}-${exIdx}`;
-    if (completedExercises[exerciseKey]) return;
+    if (completedExercises[exerciseKey]) return true;
 
     if (!isDayUnlocked(dayIdx)) {
-      setError('You can complete previous or today\'s exercises only. Future-day exercises are locked.');
+      setError('Complete the previous training session first.');
       return;
     }
 
@@ -69,6 +76,7 @@ function Workout() {
       }
       // Track today's active day
       setTodayActiveDay(dayIdx);
+      return true;
     } catch (err) {
       const errMsg = err.response?.data?.message || 'Failed to sync exercise completion.';
       // If backend says a different day is active today, sync that info
@@ -76,6 +84,7 @@ function Workout() {
         setTodayActiveDay(err.response.data.todayActiveDay);
       }
       setError(errMsg);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -262,7 +271,8 @@ function Workout() {
             <p className="text-slate-400 mt-2 font-medium">{workoutPlan.length} Day Optimized Split</p>
           </div>
 
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
+            <Link to="/exercise-library" className="flex items-center gap-2 px-5 py-3 bg-purple-500/15 border border-purple-400/30 rounded-2xl text-purple-200 font-bold text-sm"><PlayCircle size={18}/> Exercise library</Link>
             {profile?.is_pro && (
               <button
                 onClick={async () => {
@@ -305,18 +315,18 @@ function Workout() {
             </div>
 
             <h2 className="text-4xl md:text-5xl font-black text-white mb-6 tracking-tighter">
-              Unlock Your <span className="text-yellow-500">AI Potential</span>
+              Unlock <span className="text-yellow-500">Free Preview</span>
             </h2>
             <p className="text-slate-400 text-lg font-medium max-w-xl mb-12 leading-relaxed">
-              AI-generated workout protocols and nutritional roadmaps are exclusive to <span className="text-white font-black">PRO</span> members. Upgrade your trajectory today.
+              Activate free workout planning access. No payment or subscription is required.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full max-w-2xl mb-12">
               {[
-                "Unlimited AI Generative Plans",
-                "Advanced Neural Progression",
-                "Personalized Metabolic Tracking",
-                "Exclusive Biometric Insights"
+                "Workout plan generation",
+                "Training progress tracking",
+                "Weekly meal ideas",
+                "12 animated exercise guides"
               ].map((feat, i) => (
                 <div key={i} className="flex items-center gap-3 p-5 bg-white/[0.03] border border-white/[0.05] rounded-2xl text-left">
                   <div className="w-6 h-6 rounded-full bg-yellow-500/20 flex items-center justify-center text-yellow-500">
@@ -332,13 +342,13 @@ function Workout() {
               disabled={loading}
               className="px-12 py-6 bg-yellow-500 text-slate-950 rounded-[2rem] font-black text-lg hover:bg-yellow-400 hover:scale-[1.05] transition-all shadow-2xl shadow-yellow-500/20 flex items-center gap-4 group disabled:opacity-50"
             >
-              {loading ? 'CALIBRATING...' : 'GET PRO ACCESS'}
+              {loading ? 'CALIBRATING...' : 'ACTIVATE FREE ACCESS'}
               <ChevronRight className="w-5 h-5 group-hover:translate-x-2 transition-transform" />
             </button>
           </div>
         ) : plans ? (
           <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-            {plans.source && <p className="text-sm text-slate-300 bg-slate-800/60 p-3 rounded-xl">{plans.source === "built-in" ? "Built-in workout plan: AI is unavailable; illustrated exercises are ready to use." : "AI-assisted workout · verified exercise catalog"}</p>}
+            {plans.source && <p className="text-sm text-slate-300 bg-slate-800/60 p-3 rounded-xl">{plans.source === "built-in" ? "Built-in workout plan: AI is unavailable; animated exercise guides are ready to use." : "AI-assisted workout · built-in exercise catalog"}</p>}
 
             {/* Command Deck */}
             <div className="bg-slate-900/45 backdrop-blur-xl border border-white/[0.06] rounded-[2.2rem] p-6 md:p-7 shadow-2xl overflow-hidden">
@@ -358,12 +368,7 @@ function Workout() {
                     <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Week Progress</p>
                     <p className="text-sm font-black text-white">{completedDays.length}/{workoutPlan.length}</p>
                   </div>
-                  {plans.metrics?.recommendedCalories != null && (
-                    <div className="px-4 py-2 rounded-xl bg-indigo-500/8 border border-indigo-500/20">
-                      <p className="text-[9px] font-black text-slate-500 uppercase tracking-widest">Kcal Base</p>
-                      <p className="text-sm font-black text-white">{plans.metrics.recommendedCalories}</p>
-                    </div>
-                  )}
+                  
                 </div>
               </div>
 
@@ -381,7 +386,7 @@ function Workout() {
                     key={index}
                     onClick={() => {
                       if (!isDayUnlocked(index)) {
-                        setError('Future-day training is locked for today. Complete today or unfinished previous days first.');
+                        setError('Complete the previous training session first.');
                         return;
                       }
                       setSelectedDayIndex(index);
@@ -416,11 +421,7 @@ function Workout() {
                     <p className="mt-1 text-[10px] font-black uppercase tracking-widest text-slate-500">
                       {completedDays.includes(index)
                         ? 'Completed'
-                        : index > currentDayIndex
-                          ? 'Locked'
-                          : todayActiveDay !== null && todayActiveDay !== index && !completedDays.includes(index)
-                            ? 'Try Tomorrow'
-                            : item.day}
+                        : !isDayUnlocked(index) ? 'Locked' : item.day}
                     </p>
                   </button>
                 ))}
@@ -460,12 +461,7 @@ function Workout() {
                               <Dumbbell className="w-4 h-4 text-purple-400" />
                               <span className="text-xs font-black text-slate-200">{totalEx} Exercises</span>
                             </div>
-                            {day.estimated_calories_burned && (
-                              <div className="flex items-center gap-2 px-4 py-2 bg-orange-500/10 rounded-2xl border border-orange-500/20">
-                                <Activity className="w-4 h-4 text-orange-400" />
-                                <span className="text-xs font-black text-orange-300">~{day.estimated_calories_burned} kcal</span>
-                              </div>
-                            )}
+                            
                             {day.difficulty_level && (
                               <div className="px-4 py-2 bg-slate-800/60 rounded-2xl border border-white/5">
                                 <span className="text-xs font-black text-slate-400">{day.difficulty_level}</span>
@@ -514,10 +510,11 @@ function Workout() {
                       {day.exercises.map((ex, idx) => {
                         const done = completedExercises[`${selectedDayIndex}-${idx}`];
                         return (
-                          <div
+                          <button
+                            type="button" aria-label={'Watch '+ex.name+' demonstration'}
                             key={idx}
                             onClick={() => setSelectedExerciseModal({ ex, idx, dayIdx: selectedDayIndex, totalEx })}
-                            className={`group flex items-center gap-4 p-5 rounded-[1.5rem] border cursor-pointer transition-all duration-300 ${done
+                            className={`group flex items-center gap-3 p-3 sm:p-5 w-full text-left rounded-[1.5rem] border cursor-pointer transition-all duration-300 ${done
                               ? 'bg-purple-500/10 border-purple-500/30 shadow-purple-500/10 shadow-lg'
                               : 'bg-slate-800/20 border-white/5 hover:border-purple-500/30 hover:bg-slate-800/40'
                               }`}
@@ -545,9 +542,9 @@ function Workout() {
                             {/* Check icon */}
                             <div className={`p-2.5 rounded-xl shrink-0 transition-all duration-300 ${done ? 'bg-purple-500 text-white' : 'bg-slate-900/80 text-slate-700 group-hover:text-purple-400 group-hover:bg-purple-500/10'
                               }`}>
-                              <CheckCircle2 className="w-5 h-5" />
+                              {done ? <CheckCircle2 className="w-5 h-5" /> : <PlayCircle className="w-5 h-5 text-purple-300" />}
                             </div>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
@@ -658,7 +655,7 @@ function Workout() {
                         <RefreshCcw className="w-8 h-8" />
                       </div>
                       <h3 className="text-3xl font-black text-white tracking-tighter mb-2">Recalibrate Plan</h3>
-                      <p className="text-slate-400 font-medium">Choose how you want to regenerate your plan.</p>
+                      <p className="text-slate-400 font-medium">Regenerating replaces this week’s plan and resets its exercise completion marks.</p>
                     </div>
 
                     <div className="space-y-4">
@@ -724,7 +721,7 @@ function Workout() {
                         onChange={(e) => setUpdateData({ ...updateData, days: e.target.value })}
                         className="w-full bg-slate-800/50 border border-white/[0.08] text-white rounded-2xl px-5 py-4 text-sm font-bold focus:outline-none focus:border-purple-500/60 transition-all appearance-none cursor-pointer"
                       >
-                        {[1, 2, 3, 4, 5, 6, 7].map(d => <option key={d} value={d}>{d} days/week</option>)}
+                        {[1, 2, 3, 4, 5, 6].map(d => <option key={d} value={d}>{d} days/week</option>)}
                       </select>
                     </div>
                   </div>
@@ -788,10 +785,11 @@ function Workout() {
             {/* Close layer */}
             <div className="absolute inset-0 cursor-pointer" onClick={() => setSelectedExerciseModal(null)}></div>
             
-            <div className="bg-slate-900 w-full max-w-md max-h-[85vh] overflow-y-auto rounded-[2.5rem] border border-white/10 p-5 sm:p-6 shadow-2xl relative flex flex-col items-center">
+            <div role="dialog" aria-modal="true" aria-label={ex.name+" demonstration"} className="bg-slate-900 w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-[2.5rem] border border-white/10 p-5 sm:p-6 shadow-2xl relative flex flex-col items-center">
               <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-purple-500 to-indigo-500"></div>
               
-              {/* GIF Section */}
+              <button type="button" aria-label="Close exercise details" onClick={()=>setSelectedExerciseModal(null)} className="absolute top-3 right-3 z-10 bg-slate-950/90 rounded-xl p-2 text-white"><X size={20}/></button>
+              {/* Animated demonstration */}
               <div className="w-full shrink-0 rounded-[1.5rem] overflow-hidden bg-white/5 mb-6 shadow-inner border border-white/5">
                 <ExerciseGif exerciseName={ex.name} />
               </div>
@@ -828,8 +826,7 @@ function Workout() {
               ) : (
                 <button
                   onClick={async () => {
-                    await handleExerciseComplete(dayIdx, idx, totalEx);
-                    setSelectedExerciseModal(null);
+                    if (await handleExerciseComplete(dayIdx, idx, totalEx)) setSelectedExerciseModal(null);
                   }}
                   disabled={loading}
                   className="w-full py-5 bg-purple-600 hover:bg-purple-500 text-white rounded-2xl font-black tracking-widest uppercase text-sm flex items-center justify-center gap-3 transition-all shadow-xl shadow-purple-500/20 disabled:opacity-50"
